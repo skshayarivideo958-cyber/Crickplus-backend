@@ -136,7 +136,7 @@ function createBackendServer(options = {}) {
     if (pathname === '/api/matches') {
       const now = nowFn();
       if (matchesCache && now - matchesCache.fetchedAt < MATCHES_CACHE_TTL_MS) {
-        sendJson(res, 200, matchesCache., { 'X-Cache': 'HIT' });
+        sendJson(res, 200, matchesCache, { 'X-Cache': 'HIT' });
         return;
       }
 
