@@ -142,9 +142,11 @@ function createBackendServer(options = {}) {
 
       const offset = reqUrl.searchParams.get('offset') || '0';
       try {
-        const [u0, u1] = await Promise.all([proxyUpstream('matches', { offset: '0' }, apiKey), proxyUpstream('currentMatches', {}, apiKey)]);
+        const u0 = await proxyUpstream('matches', {}, apiKey);
+const u1 = await proxyUpstream('currentMatches', {}, apiKey);
 const upstream = u0;
-upstream.parsed = { status: 'success', matches: [...(u0.parsed?.matches || []), ...(u1.parsed?.data || []), ...(u1.parsed?.matches || [])] };
+const allM = [...(u0.parsed?.matches || []), ...(u1.parsed?.data || [])];
+upstream.parsed = { status: 'success', matches: allM };
 
 
 // 
