@@ -136,7 +136,7 @@ function createBackendServer(options = {}) {
     if (pathname === '/api/matches') {
       const now = nowFn();
       if (matchesCache && now - matchesCache.fetchedAt < MATCHES_CACHE_TTL_MS) {
-        sendJson(res, 200, matchesCache.rawJson, { 'X-Cache': 'HIT' });
+        sendJson(res, 200, matchesCache., { 'X-Cache': 'HIT' });
         return;
       }
 
@@ -148,8 +148,11 @@ function createBackendServer(options = {}) {
           upstream.parsed &&
           String(upstream.parsed.status).toLowerCase() === 'success'
         ) {
-          matchesCache = { rawJson: upstream.rawText, fetchedAt: now };
-          sendJson(res, 200, upstream.rawText, { 'X-Cache': 'MISS' });
+          const list = upstream.parsed.matches || [];
+const norm = list.map(m => ({ id: m.id, team1: m.teams ? m.teams[0] : '', team2: m.teams ? m.teams[1] : '', teams: m.teams, name: m.name, matchType: m.matchType, status: m.status, venue: m.venue, date: m.date, dateTimeGMT: m.dateTimeGMT, matchState: m.matchEnded ? 'result' : m.matchStarted ? 'live' : 'upcoming', matchStarted: m.matchStarted, matchEnded: m.matchEnded, score: m.score, teamInfo: m.teamInfo }));
+matchesCache = { matches: norm };
+sendJson(res, 200, { matches: norm });
+        
           return;
         }
 
