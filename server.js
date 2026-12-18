@@ -205,11 +205,8 @@ if (pathname === '/api/ind-vs-sl') {
   try {
     const s = await proxyUpstream('series', { offset: '0' }, apiKey);
     const list = s.parsed?.data || [];
-    const found = list.filter(x => {
-      const n = String(x.name || '').toLowerCase();
-      return n.includes('india') && n.includes('sri lanka');
-    });
-    sendJson(res, 200, { status: 'success', series: found });
+    sendJson(res, 200, { status: 'debug', total: list.length, sample: list.slice(0, 3) });
+return;
   } catch (err) {
     sendJson(res, 502, { status: 'failure', reason: 'series fetch failed' });
   }
