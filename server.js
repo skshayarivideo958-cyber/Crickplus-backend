@@ -218,16 +218,8 @@ for (let off = 0; off < 5; off++) {
   } catch (e) {}
 }
 sendJson(res, 200, { status: 'success', series: found });
-for (let off = 0; off < 5; off++) {
-  const s2 = await proxyUpstream('series', { offset: String(off) }, apiKey);
-  const list2 = s2.parsed?.data || [];
-  for (const x of list2) {
-    const n = String(x.name || '').toLowerCase();
-    const inMatches = (x.matches || []).some(m => String(m.name || '').toLowerCase().includes('india') && String(m.name || '').toLowerCase().includes('sri lanka'));
-    if ((n.includes('india') && n.includes('sri lanka')) || inMatches) found.push(x);
-  }
-}
-sendJson(res, 200, { status: 'success', series: found });   
+
+  'success', series: found });   
 return;
   } catch (err) {
     sendJson(res, 502, { status: 'failure', reason: 'series fetch failed' });
