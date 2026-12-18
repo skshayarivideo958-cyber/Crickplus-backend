@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const CRICAPI_BASE_URL = 'https://api.cricapi.com/v1';
-const MATCHES_CACHE_TTL_MS = 120_000;
-const SCORECARD_CACHE_TTL_MS = 10 * 60_000;
+const MATCHES_CACHE_TTL_MS = 60_000;
+const SCORECARD_CACHE_TTL_MS = 10 * 20_000;
 const SQUAD_CACHE_TTL_MS = 30 * 60_000;
 
 function loadLocalEnvFile(envPath = path.join(__dirname, '.env')) {
@@ -150,7 +150,7 @@ try {
       if (k && !seen.has(k)) { seen.add(k); allM.push(m); }
     }
   };
-  const offsets = ['0', '25', '50', '75'];
+  const offsets = ['0'];
   let upstream = null;
   for (const off of offsets) {
     const u0 = await proxyUpstream('matches', { offset: off }, apiKey);
