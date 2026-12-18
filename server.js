@@ -140,13 +140,26 @@ function createBackendServer(options = {}) {
         return;
       }
 
-      const offset = reqUrl.searchParams.get('offset') || '0';
-      try {
-        const u0 = await proxyUpstream('matches', {}, apiKey);
-const u1 = await proxyUpstream('currentMatches', {}, apiKey);
-const upstream = u0;
-const allM = [...(u0.parsed?.matches || []), ...(u1.parsed?.data || [])];
-upstream.parsed = { status: 'success', matches: allM };
+      const tryOffset = reqUrl.searchParams.get('offset') || '0';
+try {
+  const allM = [];
+  const seen = new Set();
+  const pushAll = (arr) => {
+    for (const m of (arr || [])) {
+      const k = m.id || m.matchId || m.name;
+      if (k && !seen.has(k)) { seen.add(k); allM.push(m); }
+    }
+  };
+  const offsets = ['0', '25', '50', '75'];
+  let upstream = null;
+  for (const off of offsets) {
+    const u0 = await proxyUpstream('matches', { offset: off }, apiKey);
+    if (!upstream) upstream = u0;
+    pushAll(u0.parsed?.matches);
+    const u1 = await proxyUpstream('currentMatches', { offset: off }, apiKey);
+    pushAll(u1.parsed?.data);
+  }
+  upstream.parsed = { status: 'success', matches: allM };
 
 
 // 
