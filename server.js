@@ -4,7 +4,7 @@ const path = require('node:path');
 
 const CRICAPI_BASE_URL = 'https://api.cricapi.com/v1';
 const MATCHES_CACHE_TTL_MS = 60_000;
-const SCORECARD_CACHE_TTL_MS = 10 * 20_000;
+const SCORECARD_CACHE_TTL_MS = 20_000
 const SQUAD_CACHE_TTL_MS = 30 * 60_000;
 
 function loadLocalEnvFile(envPath = path.join(__dirname, '.env')) {
