@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const CRICAPI_BASE_URL = 'https://api.cricapi.com/v1';
-const MATCHES_CACHE_TTL_MS = 60_000;
-const SCORECARD_CACHE_TTL_MS = 20_000
+const MATCHES_CACHE_TTL_MS = 120_000;
+const SCORECARD_CACHE_TTL_MS = 10 * 60_000;
 const SQUAD_CACHE_TTL_MS = 30 * 60_000;
 
 function loadLocalEnvFile(envPath = path.join(__dirname, '.env')) {
@@ -136,44 +136,69 @@ function createBackendServer(options = {}) {
     if (pathname === '/api/matches') {
       const now = nowFn();
       if (matchesCache && now - matchesCache.fetchedAt < MATCHES_CACHE_TTL_MS) {
-        sendJson(res, 200, matchesCache, { 'X-Cache': 'HIT' });
+        sendJson(res, 200, matchesCache.rawJson, { 'X-Cache': 'HIT' });
         return;
       }
 
-      const tryOffset = reqUrl.searchParams.get('offset') || '0';
-try {
-  const allM = [];
-  const seen = new Set();
-  const pushAll = (arr) => {
-    for (const m of (arr || [])) {
-      const k = m.id || m.matchId || m.name;
-      if (k && !seen.has(k)) { seen.add(k); allM.push(m); }
-    }
-  };
-  const offsets = ['0'];
-  let upstream = null;
-  for (const off of offsets) {
-    const u0 = await proxyUpstream('matches', { offset: off }, apiKey);
-    if (!upstream) upstream = u0;
-    pushAll(u0.parsed?.matches);
-    const u1 = await proxyUpstream('currentMatches', { offset: off }, apiKey);
-    pushAll(u1.parsed?.data);
-  }
-  upstream.parsed = { status: 'success', matches: allM };
+      const explicitOffset = reqUrl.searchParams.get('offset');
+      const offset = explicitOffset || '0';
+      const indiaRegex = /\b(India|IND|IND-[WA]|INDW|INDA)\b/i;
+      const isIndiaMatch = (m) => {
+        if (!m || typeof m !== 'object') return false;
+        if (Array.isArray(m.teamInfo) && m.teamInfo.some((t) =>
+          String(t?.shortname || '').toUpperCase() === 'IND' ||
+          String(t?.shortname || '').toUpperCase() === 'IND-W' ||
+          String(t?.shortname || '').toUpperCase() === 'INDW' ||
+          indiaRegex.test(String(t?.name || ''))
+        )) return true;
+        if (Array.isArray(m.teams) && m.teams.some((t) => indiaRegex.test(String(t || '')))) {
+          return true;
+        }
+        if ((!Array.isArray(m.teams) || m.teams.length === 0) &&
+            (!Array.isArray(m.teamInfo) || m.teamInfo.length === 0)) {
+          return indiaRegex.test(String(m.name || ''));
+        }
+        return false;
+      };
 
-
-// 
-        
+      try {
+        const upstream = await proxyUpstream('currentMatches', { offset }, apiKey);
         if (
           upstream.ok &&
           upstream.parsed &&
           String(upstream.parsed.status).toLowerCase() === 'success'
         ) {
-          const list = upstream.parsed.matches || [];
-const norm = list.map(m => ({ id: m.id, team1: m.teams ? m.teams[0] : '', team2: m.teams ? m.teams[1] : '', teams: m.teams, name: m.name, matchType: m.matchType, status: m.status, venue: m.venue, date: m.date, dateTimeGMT: m.dateTimeGMT, matchState: m.matchEnded ? 'result' : m.matchStarted ? 'live' : 'upcoming', matchStarted: m.matchStarted, matchEnded: m.matchEnded, score: m.score, teamInfo: m.teamInfo }));
-matchesCache = { matches: norm };
-sendJson(res, 200, { matches: norm });
-        
+          let allData = Array.isArray(upstream.parsed.data) ? [...upstream.parsed.data] : [];
+          // If first page is full (25 items) and client didn't ask for a specific offset, fetch page 2 so India matches aren't buried
+          if (offset === '0' && allData.length >= 25) {
+            try {
+              const page2 = await proxyUpstream('currentMatches', { offset: '25' }, apiKey);
+              if (
+                page2.ok &&
+                page2.parsed &&
+                String(page2.parsed.status).toLowerCase() === 'success' &&
+                Array.isArray(page2.parsed.data)
+              ) {
+                const seenIds = new Set(allData.map((m) => m && m.id).filter(Boolean));
+                for (const item of page2.parsed.data) {
+                  if (item && item.id && !seenIds.has(item.id)) {
+                    seenIds.add(item.id);
+                    allData.push(item);
+                  }
+                }
+              }
+            } catch {
+              // Keep page 1 results if page 2 fails or hits quota
+            }
+          }
+
+          const indiaData = allData.filter(isIndiaMatch);
+          const filteredPayload = JSON.stringify({
+            ...upstream.parsed,
+            data: indiaData,
+          });
+          matchesCache = { rawJson: filteredPayload, fetchedAt: now };
+          sendJson(res, 200, filteredPayload, { 'X-Cache': 'MISS' });
           return;
         }
 
@@ -201,31 +226,7 @@ sendJson(res, 200, { matches: norm });
       }
       return;
     }
-if (pathname === '/api/ind-vs-sl') {
-  try {
-    const s = await proxyUpstream('series', { offset: '0' }, apiKey);
-    const list = s.parsed?.data || [];
- let found = [];
-for (const off of [0, 25, 50, 75, 100]) {
-  try {
-    const s2 = await proxyUpstream('series', { offset: String(off) }, apiKey);
-    const list2 = s2.parsed?.data || [];
-    for (const x of list2) {
-      const n = String(x.name || '').toLowerCase();
-      const inMatches = (x.matches || []).some(m => String(m.name || '').toLowerCase().includes('india') && String(m.name || '').toLowerCase().includes('sri lanka'));
-      if ((n.includes('india') && n.includes('sri lanka')) || inMatches) found.push(x);
-    }
-  } catch (e) {}
-}
-sendJson(res, 200, { status: 'success', series: found });
 
-  'success', series: found });   
-return;
-  } catch (err) {
-    sendJson(res, 502, { status: 'failure', reason: 'series fetch failed' });
-  }
-  return;
-}
     if (pathname === '/api/scorecard') {
       const matchId = (reqUrl.searchParams.get('id') || '').trim();
       if (!matchId) {
