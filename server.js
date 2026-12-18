@@ -206,7 +206,7 @@ if (pathname === '/api/ind-vs-sl') {
     const s = await proxyUpstream('series', { offset: '0' }, apiKey);
     const list = s.parsed?.data || [];
  let found = [];
-for (let off = 0; off < 5; off++) {
+for (const off of [0, 25, 50, 75, 100]) {
   try {
     const s2 = await proxyUpstream('series', { offset: String(off) }, apiKey);
     const list2 = s2.parsed?.data || [];
