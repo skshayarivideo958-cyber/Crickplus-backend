@@ -205,7 +205,17 @@ if (pathname === '/api/ind-vs-sl') {
   try {
     const s = await proxyUpstream('series', { offset: '0' }, apiKey);
     const list = s.parsed?.data || [];
-    sendJson(res, 200, { status: 'debug', total: list.length, sample: list.slice(0, 5).map(x => ({ name: x.name, keys: Object.keys(x), matchesCount: x.matches ? x.matches.length : null, firstMatch: x.matches ? x.matches[0]?.name : null })) });
+ let found = [];
+for (let off = 0; off < 5; off++) {
+  const s2 = await proxyUpstream('series', { offset: String(off) }, apiKey);
+  const list2 = s2.parsed?.data || [];
+  for (const x of list2) {
+    const n = String(x.name || '').toLowerCase();
+    const inMatches = (x.matches || []).some(m => String(m.name || '').toLowerCase().includes('india') && String(m.name || '').toLowerCase().includes('sri lanka'));
+    if ((n.includes('india') && n.includes('sri lanka')) || inMatches) found.push(x);
+  }
+}
+sendJson(res, 200, { status: 'success', series: found });   
 return;
   } catch (err) {
     sendJson(res, 502, { status: 'failure', reason: 'series fetch failed' });
