@@ -205,7 +205,7 @@ if (pathname === '/api/ind-vs-sl') {
   try {
     const s = await proxyUpstream('series', { offset: '0' }, apiKey);
     const list = s.parsed?.data || [];
-    sendJson(res, 200, { status: 'debug', total: list.length, sample: list.slice(0, 3) });
+    sendJson(res, 200, { status: 'debug', total: list.length, sample: list.slice(0, 5).map(x => ({ name: x.name, keys: Object.keys(x), matchesCount: x.matches ? x.matches.length : null, firstMatch: x.matches ? x.matches[0]?.name : null })) });
 return;
   } catch (err) {
     sendJson(res, 502, { status: 'failure', reason: 'series fetch failed' });
