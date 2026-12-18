@@ -201,7 +201,20 @@ sendJson(res, 200, { matches: norm });
       }
       return;
     }
-
+if (pathname === '/api/ind-vs-sl') {
+  try {
+    const s = await proxyUpstream('series', { offset: '0' }, apiKey);
+    const list = s.parsed?.data || [];
+    const found = list.filter(x => {
+      const n = String(x.name || '').toLowerCase();
+      return n.includes('india') && n.includes('sri lanka');
+    });
+    sendJson(res, 200, { status: 'success', series: found });
+  } catch (err) {
+    sendJson(res, 502, { status: 'failure', reason: 'series fetch failed' });
+  }
+  return;
+}
     if (pathname === '/api/scorecard') {
       const matchId = (reqUrl.searchParams.get('id') || '').trim();
       if (!matchId) {
